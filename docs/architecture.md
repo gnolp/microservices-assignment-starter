@@ -16,15 +16,12 @@ Select patterns based on business/technical justifications from your analysis.
 
 | Pattern | Selected? | Business/Technical Justification |
 |---------|-----------|----------------------------------|
-| API Gateway | | |
-| Database per Service | | |
-| Shared Database | | |
-| Saga | | |
-| Event-driven / Message Queue | | |
-| CQRS | | |
-| Circuit Breaker | | |
-| Service Registry / Discovery | | |
-| Other: ___ | | |
+| API Gateway | Yes | Central entry point for all client requests; handles routing and security. |
+| Database per Service| Yes | Ensures loose coupling and allows services to scale independently. |
+| Saga | Yes | Manages distributed transactions between Order and Payment services. |
+| Event-driven | Yes | Notifies Restaurant and Customer of status changes asynchronously. |
+| Circuit Breaker | Yes | Protects Order Service from failures in the Payment gateway (VNPay). |
+| Service Registry | Yes | Allows services to discover each other dynamically (Eureka/Consul). |
 
 > Reference: *Microservices Patterns* — Chris Richardson, chapters on decomposition, data management, and communication patterns.
 
@@ -34,11 +31,14 @@ Select patterns based on business/technical justifications from your analysis.
 
 | Component     | Responsibility | Tech Stack      | Port  |
 |---------------|----------------|-----------------|-------|
-| **Frontend**  |                | *(your choice)* | 3000  |
-| **Gateway**   |                | *(your choice)* | 8080  |
-| **Service A** |                | *(your choice)* | 5001  |
-| **Service B** |                | *(your choice)* | 5002  |
-| **Database**  |                | *(your choice)* | 5432  |
+| **Frontend**  | Web UI for Customers/Merchants | React / Next.js | 3000  |
+| **Gateway**   | API Routing & Security | Spring Cloud Gateway | 8080  |
+| **Identity Service** | Auth & User Management | Spring Boot | 5001  |
+| **Restaurant Service**| Menu & Store Management (Single) | Spring Boot | 5002  |
+| **Order Service** | Order Processing | Spring Boot | 5003  |
+| **Payment Service** | VNPay Integration | Spring Boot | 5004  |
+| **Database**  | Persistent Storage | PostgreSQL | 5432  |
+| **Message Broker**| Async Communication | RabbitMQ/Kafka | 5672  |
 
 ---
 
@@ -46,12 +46,15 @@ Select patterns based on business/technical justifications from your analysis.
 
 ### Inter-service Communication Matrix
 
-| From → To     | Service A | Service B | Gateway | Database |
-|---------------|-----------|-----------|---------|----------|
-| **Frontend**  |           |           |         |          |
-| **Gateway**   |           |           |         |          |
-| **Service A** |           |           |         |          |
-| **Service B** |           |           |         |          |
+| From → To     | Gateway | Identity | Restaurant | Order | Payment | Database |
+|---------------|---------|----------|------------|-------|---------|----------|
+| **Frontend**  | ✔️      |          |            |       |         |          |
+| **Gateway**   |         | ✔️       | ✔️         | ✔️    | ✔️      |          |
+| **Identity**  |         |          |            |       |         | ✔️       |
+| **Restaurant**|         |          |            |       |         | ✔️       |
+| **Order**     |         |          | ✔️         |       | ✔️      | ✔️       |
+| **Payment**   |         |          |            |       |         | ✔️       |
+| **Order (Msg)**|         |          | ✔️ (MQ)    |       |         |          |
 
 ---
 
@@ -60,13 +63,26 @@ Select patterns based on business/technical justifications from your analysis.
 > Place diagrams in `docs/asset/` and reference here.
 
 ```mermaid
-graph LR
-    U[User] --> FE[Frontend]
-    FE --> GW[API Gateway]
-    GW --> SA[Service A]
-    GW --> SB[Service B]
-    SA --> DB1[(Database A)]
-    SB --> DB2[(Database B)]
+graph TD
+    U[User Browser] --> FE[Frontend (React)]
+    FE --> GW[API Gateway (Spring Cloud)]
+    
+    subgraph "Backend Services (Spring Boot)"
+        GW --> IS[Identity Service]
+        GW --> RS[Restaurant Service (Catalog & Info)]
+        GW --> OS[Order Service]
+        GW --> PS[Payment Service]
+    end
+    
+    IS --- DB1[(PostgreSQL)]
+    RS --- DB2[(PostgreSQL)]
+    OS --- DB3[(PostgreSQL)]
+    PS --- DB4[(PostgreSQL)]
+```
+    
+    OS -.-> MB[Message Broker]
+    MB -.-> RS
+    PS -- "External API" --> VNPay[VNPay Gateway]
 ```
 
 ---

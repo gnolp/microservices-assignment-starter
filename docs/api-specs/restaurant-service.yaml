@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Restaurant Catalog API
+  description: |
+    API for Customers to browse the Menu and Restaurant status.
+    This system serves a single restaurant.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/restaurant
+    description: API Gateway
+paths:
+  /api/v1/info:
+    get:
+      tags: [Restaurant]
+      summary: Get restaurant information
+      description: Returns address, name, and current open/closed status.
+      responses:
+        '200':
+          description: Restaurant info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestaurantResponse'
+  /api/v1/menu:
+    get:
+      tags: [Menu]
+      summary: Get the full menu
+      description: Returns all categories and items available in the restaurant.
+      responses:
+        '200':
+          description: List of items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuItemResponse'
+components:
+  schemas:
+    RestaurantResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        isOpen:
+          type: boolean
+        description:
+          type: string
+    MenuItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        imageUrl:
+          type: string
+        isAvailable:
+          type: boolean

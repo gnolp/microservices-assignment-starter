@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: Payment Service API (VNPay Integration)
+  description: |
+    API for Creating Payment Transactions and Handling VNPay Callbacks.
+    RBAC:
+    - CUSTOMER: Initiate payment.
+    - MERCHANT: Initiate refund for orders in their restaurant.
+    - Public: Callback endpoint for VNPay notification.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/payment
+    description: API Gateway
+paths:
+  /api/v1/payments/create:
+    post:
+      tags: [Payment]
+      summary: Initialize a payment for an order
+      description: Allowed for CUSTOMER (owner) or ADMIN.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+      responses:
+        "200":
+          description: Payment URL generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+        "400":
+          description: Creation failed
+  /api/v1/payments/vnpay-callback:
+    get:
+      tags: [Payment]
+      summary: Handle VNPay redirection (Frontend)
+      description: |
+        Called by VNPay to redirect the user back to the application. 
+        Mainly for UI notification. No critical state changes should happen here.
+      parameters:
+        - name: vnp_ResponseCode
+          in: query
+          schema: [type: string]
+        - name: vnp_SecureHash
+          in: query
+          schema: [type: string]
+      responses:
+        "200":
+          description: Redirected to Frontend success/fail page.
+  /api/v1/payments/vnpay-ipn:
+    get:
+      tags: [Payment]
+      summary: Instant Payment Notification (Server-to-Server)
+      description: |
+        Crucial endpoint called directly by VNPay server. Used for confirming transaction 
+        and updating order status in the database. 
+        Returns specific JSON response back to VNPay to confirm receipt.
+      parameters:
+        - name: vnp_ResponseCode
+          in: query
+          schema: [type: string]
+        - name: vnp_SecureHash
+          in: query
+          schema: [type: string]
+        - name: vnp_Amount
+          in: query
+          schema: [type: string]
+        - name: vnp_TxnRef
+          in: query
+          schema: [type: string]
+      responses:
+        "200":
+          description: Confirmation sent back to VNPay.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  RspCode:
+                    type: string
+                    example: "00"
+                  Message:
+                    type: string
+                    example: "Confirm Success"
+  /api/v1/payments/{paymentId}/refund:
+    post:
+      tags: [Payment]
+      summary: Process a refund for a payment
+      description: Allowed for MERCHANT (owner of restaurant) or ADMIN.
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: [type: string]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Refund initiated
+        "403":
+          description: Forbidden
+components:
+  schemas:
+    PaymentRequest:
+      type: object
+      required: [orderId, amount]
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: number
+        orderInfo:
+          type: string
+          example: "Payment for Order #123"
+    PaymentResponse:
+      type: object
+      properties:
+        orderId:
+          type: string
+        paymentUrl:
+          type: string
+          description: "VNPay URL to redirect the user."
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

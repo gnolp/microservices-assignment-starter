@@ -1,0 +1,92 @@
+openapi: 3.0.3
+info:
+  title: Identity Service API
+  description: |
+    API for User authentication and authorization (Focus: Login & Profile).
+    RBAC:
+    - Public: Login.
+    - Authenticated: Get profile.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/identity
+    description: API Gateway
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login to get JWT token
+      description: Allowed for Public.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Unauthorized
+  /api/v1/users/profile:
+    get:
+      tags:
+        - User
+      summary: Get current user profile
+      description: Allowed for Authenticated users (CUSTOMER, MERCHANT, ADMIN).
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Unauthorized
+components:
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: customer1
+        password:
+          type: string
+          example: securepassword
+    TokenResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "eyJhbG..."
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        fullName:
+          type: string
+        phoneNumber:
+          type: string
+        address:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: Order Service API
+  description: |
+    API for Placing and Managing Food Orders.
+    RBAC:
+    - CUSTOMER: Place orders, view own order history.
+    - MERCHANT: Accept, reject, or complete orders for their own restaurant.
+    - ADMIN: Full visibility.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/order
+    description: API Gateway
+paths:
+  /api/v1/orders:
+    post:
+      tags: [Order]
+      summary: Place a new order
+      description: Allowed for CUSTOMER.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceOrderRequest'
+      responses:
+        '201':
+          description: Order Created, VNPay URL returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreatedResponse'
+        '400':
+          description: Bad Request
+  /api/v1/orders/{id}:
+    get:
+      tags: [Order]
+      summary: Get order details by ID
+      description: Allowed for CUSTOMER (owner) or MERCHANT (of that restaurant).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '404':
+          description: Not Found
+  /api/v1/orders/{id}/status:
+    patch:
+      tags: [Order]
+      summary: Update order status
+      description: Allowed for MERCHANT (owner of restaurant) or ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [ACCEPTED, REJECTED, READY, SHIPPED, COMPLETED, CANCELLED]
+      responses:
+        '200':
+          description: |
+            Status updated. 
+            - MERCHANT can set: ACCEPTED, REJECTED, READY, SHIPPED. 
+            - CUSTOMER can set: COMPLETED (Confirm Delivery).
+components:
+  schemas:
+    PlaceOrderRequest:
+      type: object
+      required: [items]
+      properties:
+        deliveryAddress:
+          type: string
+          example: "123 Main St, Hanoi"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemRequest'
+    OrderItemRequest:
+      type: object
+      required: [itemId, quantity]
+      properties:
+        itemId:
+          type: string
+          example: "item-456"
+        quantity:
+          type: integer
+          example: 2
+    OrderCreatedResponse:
+      type: object
+      properties:
+        orderId:
+          type: string
+        totalAmount:
+          type: number
+        paymentUrl:
+          type: string
+          description: "VNPay payment URL for the customer to redirect to."
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        customerId:
+          type: string
+        restaurantId:
+          type: string
+        totalAmount:
+          type: number
+        status:
+          type: string
+        deliveryAddress:
+          type: string
+        orderItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemResponse'
+        createdAt:
+          type: string
+    OrderItemResponse:
+      type: object
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+          description: "Snapshot of the item name at the time of order."
+        priceAtOrder:
+          type: number
+          description: "Snapshot of the item price at the time of order."
+        quantity:
+          type: integer
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
