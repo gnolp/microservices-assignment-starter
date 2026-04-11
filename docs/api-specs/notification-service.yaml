@@ -1,0 +1,68 @@
+# ============================================
+# Notification Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Notification Service API
+  description: API dành cho việc gửi thông báo ra bên ngoài (Email, SMS).
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5005
+    description: Môi trường phát triển cục bộ
+
+paths:
+  /health:
+    get:
+      summary: Kiểm tra trạng thái dịch vụ
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Dịch vụ hoạt động bình thường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/notifications/email:
+    post:
+      summary: Gửi thông báo qua Email
+      operationId: sendEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Email đã được chấp nhận để gửi đi
+        '400':
+          description: Yêu cầu không hợp lệ
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    EmailRequest:
+      type: object
+      required:
+        - to
+        - subject
+        - body
+      properties:
+        to:
+          type: string
+          format: email
+          description: Địa chỉ email người nhận
+        subject:
+          type: string
+          description: Tiêu đề email
+        body:
+          type: string
+          description: Nội dung email (có thể là text hoặc html)

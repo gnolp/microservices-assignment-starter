@@ -1,0 +1,149 @@
+# ============================================
+# Inventory Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Inventory Service API
+  description: API quản lý danh mục sản phẩm và hàng tồn kho.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5003
+    description: Môi trường phát triển cục bộ
+
+paths:
+  /health:
+    get:
+      summary: Kiểm tra trạng thái dịch vụ
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Dịch vụ hoạt động bình thường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/products:
+    get:
+      summary: Lấy danh sách sản phẩm
+      description: Trả về danh sách tất cả sản phẩm. Có thể lọc theo danh sách ID sản phẩm.
+      operationId: listProducts
+      parameters:
+        - name: ids
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Danh sách ID sản phẩm, cách nhau bằng dấu phẩy
+      responses:
+        '200':
+          description: Danh sách sản phẩm được trả về thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductResponse'
+
+  /api/v1/products/{id}:
+    get:
+      summary: Lấy chi tiết thông tin một sản phẩm
+      operationId: getProductById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tìm thấy thông tin sản phẩm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '404':
+          description: Không tìm thấy sản phẩm
+
+  /api/v1/products/{id}/stock:
+    get:
+      summary: Kiểm tra số lượng tồn kho của một sản phẩm
+      operationId: getStockLevel
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trả về số lượng hàng trong kho
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+
+  /api/v1/inventory/deduct:
+    post:
+      summary: Thực hiện trừ số lượng tồn kho
+      description: Kiểm tra và giảm số lượng hàng trong kho cho một danh sách sản phẩm.
+      operationId: deductStock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeductStockRequest'
+      responses:
+        '200':
+          description: Trừ kho thành công
+        '400':
+          description: Số lượng tồn kho không đủ
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    ProductResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        stockQuantity:
+          type: integer
+        imageUrl:
+          type: string
+
+    StockResponse:
+      type: object
+      properties:
+        productId:
+          type: string
+        stockQuantity:
+          type: integer
+
+    DeductStockRequest:
+      type: array
+      items:
+        type: object
+        required:
+          - productId
+          - quantity
+        properties:
+          productId:
+            type: string
+          quantity:
+            type: integer
+            minimum: 1

@@ -1,0 +1,101 @@
+# ============================================
+# Identity Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Identity Service API
+  description: API dành cho việc xác thực người dùng và quản lý thông tin tài khoản.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5001
+    description: Môi trường phát triển cục bộ
+
+paths:
+  /health:
+    get:
+      summary: Kiểm tra trạng thái dịch vụ
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Dịch vụ hoạt động bình thường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/users/authenticate:
+    post:
+      summary: Xác thực thông tin đăng nhập
+      operationId: authenticateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Xác thực thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Thông tin đăng nhập không chính xác
+
+  /api/v1/users/{id}:
+    get:
+      summary: Lấy thông tin hồ sơ người dùng theo ID
+      operationId: getUserById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tìm thấy thông tin người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '404':
+          description: Không tìm thấy người dùng
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    AuthRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string

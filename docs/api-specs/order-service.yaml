@@ -1,0 +1,119 @@
+# ============================================
+# Order Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Order Service API
+  description: API quản lý vòng đời đơn hàng và quy trình thanh toán.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5002
+    description: Môi trường phát triển cục bộ
+
+paths:
+  /health:
+    get:
+      summary: Kiểm tra trạng thái dịch vụ
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Dịch vụ hoạt động bình thường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/orders:
+    post:
+      summary: Tạo đơn hàng mới
+      description: Khởi động quy trình đặt hàng bằng cách lấy dữ liệu giỏ hàng và trừ kho.
+      operationId: placeOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      responses:
+        '201':
+          description: Đặt hàng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          description: Yêu cầu không hợp lệ (Ví dụ: Hết hàng)
+
+  /api/v1/orders/{id}:
+    get:
+      summary: Lấy chi tiết đơn hàng theo ID
+      operationId: getOrderById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tìm thấy thông tin đơn hàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '404':
+          description: Không tìm thấy đơn hàng
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    OrderRequest:
+      type: object
+      required:
+        - userId
+        - address
+      properties:
+        userId:
+          type: string
+        address:
+          type: string
+
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUCCESS, FAILED]
+          description: Trạng thái của đơn hàng (Đang chờ, Thành công, Thất bại)
+        totalAmount:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemResponse'
+        createdAt:
+          type: string
+          format: date-time
+
+    OrderItemResponse:
+      type: object
+      properties:
+        productId:
+          type: string
+        productName:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number

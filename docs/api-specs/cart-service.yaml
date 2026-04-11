@@ -1,0 +1,105 @@
+# ============================================
+# Cart Service — OpenAPI 3.0 Specification
+# ============================================
+openapi: 3.0.3
+info:
+  title: Cart Service API
+  description: API quản lý giỏ hàng của khách hàng.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5004
+    description: Môi trường phát triển cục bộ
+
+paths:
+  /health:
+    get:
+      summary: Kiểm tra trạng thái dịch vụ
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Dịch vụ hoạt động bình thường
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/carts/{userId}:
+    get:
+      summary: Lấy thông tin giỏ hàng của người dùng
+      description: Trả về danh sách sản phẩm trong giỏ. Dữ liệu chi tiết sản phẩm được lấy từ Inventory Service.
+      operationId: getCartByUserId
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thông tin giỏ hàng được trả về thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+
+  /api/v1/carts/{userId}/items:
+    delete:
+      summary: Xóa sản phẩm khỏi giỏ hàng
+      description: Xóa một số sản phẩm cụ thể hoặc làm trống toàn bộ giỏ hàng sau khi đặt hàng thành công.
+      operationId: clearCartItems
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClearCartRequest'
+      responses:
+        '204':
+          description: Xóa sản phẩm thành công
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    CartResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemResponse'
+
+    CartItemResponse:
+      type: object
+      properties:
+        productId:
+          type: string
+        productName:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+
+    ClearCartRequest:
+      type: object
+      properties:
+        productIds:
+          type: array
+          items:
+            type: string
+            description: Danh sách ID sản phẩm muốn xóa (để trống nếu muốn xóa tất cả)
