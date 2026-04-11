@@ -83,7 +83,8 @@ Identify business entities and group reusable (agnostic) actions into Entity Ser
 |--------|-------------------|------------------|
 | Customer, Address, UserProfile | Customer Service | Nhận thông tin khách hàng, tải profile và thông tin nhận hàng, kiểm tra xác nhận người dùng |
 | Product, Category | Product Service | Nhận thông tin sản phẩm, lấy dữ liệu chi tiết sản phẩm từ cơ sở dữ liệu |
-| InventoryItem | Inventory Service | Lấy dữ liệu tồn kho thực tế, cập nhật số lượng tồn kho (trừ lượng khách order), dừng đặt đơn nếu thiếu hàng |
+| InventoryItem | Inventory Service | Cập nhật số lượng tồn kho (trừ lượng khách order), dừng đặt đơn nếu thiếu hàng |
+| Order, OrderDetail | Order Service | Lưu bản ghi đơn hàng, cập nhật trạng thái đơn hàng |
 
 ### 2.4 Task Service Candidate
 
@@ -91,9 +92,9 @@ Group process-specific (non-agnostic) actions into a Task Service Candidate.
 
 | Non-agnostic Action | Task Service Candidate |
 |---------------------|------------------------|
-| Điều phối toàn bộ luồng đặt hàng (kiểm tra người dùng → lấy dữ liệu SP → kiểm tra tồn kho → tạo đơn hàng) | OrderService |
-| Quyết định: từ chối và dừng quy trình nếu số lượng tồn kho không khả dụng | OrderService |
-| Quyết định: khi lưu đơn hàng thành công → kích hoạt xóa sản phẩm khỏi giỏ hàng + gửi email thông báo | OrderService |
+| Điều phối toàn bộ luồng đặt hàng (kiểm tra người dùng → lấy dữ liệu SP → kiểm tra tồn kho → tạo đơn hàng) | OrderProcessService |
+| Quyết định: từ chối và dừng quy trình nếu số lượng tồn kho không khả dụng | OrderProcessService |
+| Quyết định: khi đơn hàng được tạo thành công → kích hoạt xóa sản phẩm khỏi giỏ hàng + gửi email thông báo | OrderProcessService |
 
 ### 2.5 Identify Resources
 
@@ -104,12 +105,11 @@ Map entities/processes to REST URI Resources.
 | Danh sách sản phẩm | `GET /api/v1/products` |
 | Chi tiết sản phẩm | `GET /api/v1/products/{id}` |
 | Chi tiết khách hàng | `GET /api/v1/customers/{id}` |
-| Số lượng tồn kho thực tế | `GET /api/v1/inventories/products/{productId}` |
 | Trừ điểm tồn kho | `POST /api/v1/inventories/deduct` |
 | Tra cứu giỏ hàng | `GET /api/v1/carts/{id}` |
 | Xóa mặt hàng khỏi giỏ | `DELETE /api/v1/carts/{cartId}/items/{productId}` |
-| Chi tiết đơn hàng | `GET /api/v1/orders/{id}` |
-| Khởi động luồng đặt đơn (Checkout) | `POST /api/v1/orders/checkout` |
+| Quản lý bản ghi đơn hàng | `POST /api/v1/orders` |
+| Điều phối luồng đặt đơn (Checkout) | `POST /api/v1/order-process/checkout` |
 | Đẩy thông báo Email | `POST /api/v1/notifications/email` |
 
 ### 2.6 Associate Capabilities with Resources and Methods
@@ -119,12 +119,11 @@ Map entities/processes to REST URI Resources.
 | Product Service | Tải danh sách sản phẩm hiển thị | `/api/v1/products` | GET |
 | Product Service | Tải chi tiết sản phẩm | `/api/v1/products/{id}` | GET |
 | Customer Service | Lấy thông tin user profile | `/api/v1/customers/{id}` | GET |
-| Inventory Service | Xem số lượng hàng tồn | `/api/v1/inventories/products/{productId}` | GET |
 | Inventory Service | Thực hiện lệnh trừ kho | `/api/v1/inventories/deduct` | POST |
 | Cart Service | Tải thông tin list sản phẩm trong giỏ | `/api/v1/carts/{id}` | GET |
 | Cart Service | Xóa item khỏi giỏ hàng | `/api/v1/carts/{cartId}/items/{productId}` | DELETE |
-| Order Service | Điều phối khởi tạo quy trình Checkout | `/api/v1/orders/checkout` | POST |
-| Order Service | Tra cứu chi tiết bản ghi đơn hàng | `/api/v1/orders/{id}` | GET |
+| Order Service | Lưu và cập nhật bản ghi đơn hàng | `/api/v1/orders` | POST |
+| OrderProcess Service | Điều phối toàn bộ quy trình Checkout | `/api/v1/order-process/checkout` | POST |
 | EmailNotification Service| Nhận tín hiệu chờ báo cáo (Async)| `/api/v1/notifications/email` | POST |
 
 ### 2.7 Utility Service & Microservice Candidates
@@ -143,29 +142,32 @@ Interaction diagram showing how Service Candidates collaborate to fulfill the bu
 ```mermaid
 sequenceDiagram
     participant Client
-    participant OrderService as Order Service (Task)
+    participant ProcessService as OrderProcess Service (Task)
     participant CustomerService as Customer Service (Entity)
     participant ProductService as Product Service (Entity)
     participant InventoryService as Inventory Service (Entity)
+    participant OrderService as Order Service (Entity)
     participant CartService as Cart Service (Utility)
-    participant EmailNotificationService as Email Service (Micro)
+    participant EmailService as EmailNotification Service (Micro)
 
-    Client->>OrderService: Bắt đầu đặt hàng (POST /api/v1/orders/checkout)
-    OrderService->>CustomerService: Xác minh & Nhận TT (GET /api/v1/customers/{id})
-    CustomerService-->>OrderService: Trả về TT khách hàng (Hợp lệ)
-    OrderService->>ProductService: Truy vấn chi tiết SP (GET /api/v1/products/{id})
-    ProductService-->>OrderService: Trả về thông tin và giá SP
-    OrderService->>InventoryService: Cập nhật trừ tồn kho (POST /api/v1/inventories/deduct)
+    Client->>ProcessService: Bắt đầu đặt hàng (POST /api/v1/order-process/checkout)
+    ProcessService->>CustomerService: Xác minh & Nhận TT (GET /api/v1/customers/{id})
+    CustomerService-->>ProcessService: Trả về TT khách hàng (Hợp lệ)
+    ProcessService->>ProductService: Truy vấn chi tiết SP (GET /api/v1/products/{id})
+    ProductService-->>ProcessService: Trả về thông tin và giá SP
+    ProcessService->>InventoryService: Cập nhật trừ tồn kho (POST /api/v1/inventories/deduct)
+    
     alt Không đủ tồn kho
-        InventoryService-->>OrderService: Trả lỗi HTTP 400 (Thiếu hàng)
-        OrderService-->>Client: Dừng tiến trình, báo lỗi "Không đủ mặt hàng"
+        InventoryService-->>ProcessService: Trả lỗi HTTP 400 (Thiếu hàng)
+        ProcessService-->>Client: Dừng tiến trình, báo lỗi "Không đủ mặt hàng"
     else Đủ tồn kho & Đã trừ
-        InventoryService-->>OrderService: HTTP 200 (Thành công)
-        OrderService->>OrderService: Thực thi INSERT lưu bản ghi Order DB
-        OrderService->>CartService: Thực thi xóa SP khỏi giỏ (DELETE /api/v1/carts/.../items/...)
-        CartService-->>OrderService: HTTP 204 (Đã xóa)
-        OrderService-)EmailNotificationService: Gửi tín hiệu Async báo Email (POST /api/v1/notifications/email)
-        OrderService-->>Client: HTTP 201 Created (Đặt lệnh xong!)
+        InventoryService-->>ProcessService: HTTP 200 (Thành công)
+        ProcessService->>OrderService: Yêu cầu lưu đơn hàng (POST /api/v1/orders)
+        OrderService-->>ProcessService: Trả về order_id
+        ProcessService->>CartService: Thực thi xóa SP khỏi giỏ (DELETE /api/v1/carts/.../items/...)
+        CartService-->>ProcessService: HTTP 204 (Đã xóa)
+        ProcessService-)EmailService: Gửi tín hiệu Async báo Email (POST /api/v1/notifications/email)
+        ProcessService-->>Client: HTTP 201 Created (Đặt đơn thành công!)
     end
 ```
 
@@ -179,19 +181,23 @@ Service Contract specification for each service. Full OpenAPI specs:
 - [`docs/api-specs/order-service.yaml`](api-specs/order-service.yaml)
 - [`docs/api-specs/inventory-service.yaml`](api-specs/inventory-service.yaml)
 
+**OrderProcess Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/api/v1/order-process/checkout` | POST | `application/json` | `201 Created`, `400 Bad Request` |
+
 **Order Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/api/v1/orders/checkout` | POST | `application/json` | `201 Created`, `400 Bad Request` |
-| `/api/v1/orders/{id}` | GET | `application/json` | `200 OK`, `404 Not Found` |
+| `/api/v1/orders` | POST | `application/json` | `201 Created`, `400 Bad Request` |
 
 **Inventory Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
 | `/api/v1/inventories/deduct` | POST | `application/json` | `200 OK`, `400 Insufficient Stock` |
-| `/api/v1/inventories/products/{productId}`| GET | `application/json` | `200 OK`, `404 Not Found` |
 
 **Customer Service:**
 
@@ -223,21 +229,31 @@ Service Contract specification for each service. Full OpenAPI specs:
 
 Internal processing flow for each service.
 
-**Order Service:**
+**OrderProcess Service:**
 
 ```mermaid
 flowchart TD
-    A[Bắt đầu nhận Y/C /orders/checkout] --> B[Gọi Customer Service kiểm tra tính hợp lệ User]
+    A[Nhận Y/C /order-process/checkout] --> B[Gọi Customer Service kiểm tra tính hợp lệ User]
     B --> C{User Hợp lệ?}
     C -->|No| D[Kết thúc quy trình & Báo Lỗi 401]
     C -->|Yes| E[Đọc payload và gọi Product Service để đối chiếu SP]
     E --> F[Gọi Inventory Service kiểm tra và trừ tồn kho]
     F --> G{Kho trả HTTP 200?}
     G -->|No| H[Break lỗi 400: Out of Stock]
-    G -->|Yes| I[(Lưu Model trạng thái CREATED vào Order DB)]
+    G -->|Yes| I[Gọi Order Service lưu đơn hàng]
     I --> J[Gửi Y/C DELETE tới Cart Service]
     J --> K[Gửi Job báo email sang EmailNotification Service]
     K --> L[Phản hồi 201 cùng Order ID cho Client kết thúc]
+```
+
+**Order Service:**
+
+```mermaid
+flowchart TD
+    A[Nhận Y/C POST /orders] --> B{Dữ liệu hợp lệ?}
+    B -->|No| C[Trả lỗi 400]
+    B -->|Yes| D[(Thực thi INSERT đơn hàng vào DB)]
+    D --> E[Trả về Order ID]
 ```
 
 **Inventory Service:**
